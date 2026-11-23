@@ -1,0 +1,61 @@
+name: FM-Commerce Backend CI
+
+on:
+  push:
+    branches:
+      - main
+  pull_request:
+    branches:
+      - main
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    name: Build and Test
+    runs-on: ubuntu-latest
+
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_DB: fm_commerce
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: postgres
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres -d fm_commerce"
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
+
+    defaults:
+      run:
+        working-directory: fm-commerce-backend
+
+    env:
+      DB_URL: jdbc:postgresql://localhost:5432/fm_commerce
+      DB_USERNAME: postgres
+      DB_PASSWORD: postgres
+      JWT_SECRET: 0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef
+      DDL_AUTO: update
+      SHOW_SQL: false
+      HIBERNATE_SQL_LOG_LEVEL: WARN
+      HIBERNATE_SCHEMA_LOG_LEVEL: WARN
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Java 25
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "25"
+          cache: maven
+          cache-dependency-path: fm-commerce-backend/pom.xml
+
+      - name: Build, run tests and verify coverage
+        run: ./mvnw -B clean verify

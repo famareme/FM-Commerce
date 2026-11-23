@@ -12,6 +12,9 @@ import org.springframework.web.bind.annotation.RestControllerAdvice;
 
 import io.swagger.v3.oas.annotations.media.Schema;
 
+
+import org.springframework.security.core.AuthenticationException;
+
 @RestControllerAdvice
 public class GlobalExceptionHandler {
 
@@ -103,4 +106,40 @@ public class GlobalExceptionHandler {
                 format = "date-time")
         LocalDateTime timestamp
     ) {}
+
+        // ==========================================
+        // Courriel déjà utilisé : HTTP 409
+        // ==========================================
+
+        @ExceptionHandler(IllegalArgumentException.class)
+        public ResponseEntity<ApiError> handleIllegalArgument(
+                IllegalArgumentException ex) {
+
+        ApiError error = new ApiError(
+                HttpStatus.CONFLICT.value(),
+                "Conflict",
+                ex.getMessage(),
+                LocalDateTime.now()
+        );
+
+        return ResponseEntity.status(HttpStatus.CONFLICT).body(error);
+        }
+
+        // ==========================================
+        // Échec d'authentification : HTTP 401
+        // ==========================================
+
+        @ExceptionHandler(AuthenticationException.class)
+        public ResponseEntity<ApiError> handleAuthenticationException(
+                AuthenticationException ex) {
+
+        ApiError error = new ApiError(
+                HttpStatus.UNAUTHORIZED.value(),
+                "Unauthorized",
+                "Adresse courriel ou mot de passe incorrect.",
+                LocalDateTime.now()
+        );
+
+        return ResponseEntity.status(HttpStatus.UNAUTHORIZED).body(error);
+        }
 }
