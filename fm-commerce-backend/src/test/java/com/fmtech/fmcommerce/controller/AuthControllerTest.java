@@ -20,6 +20,11 @@ import org.springframework.http.MediaType;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
 
+import com.fmtech.fmcommerce.dto.ForgotPasswordRequest;
+import com.fmtech.fmcommerce.dto.ResetPasswordRequest;
+import com.fmtech.fmcommerce.exception.InvalidPasswordResetTokenException;
+import com.fmtech.fmcommerce.service.PasswordResetService;
+
 @WebMvcTest(AuthController.class)
 @AutoConfigureMockMvc(addFilters = false)
 class AuthControllerTest {
@@ -31,6 +36,9 @@ class AuthControllerTest {
 
     @MockitoBean
     private AuthService authService;
+
+    @MockitoBean
+    private PasswordResetService passwordResetService;
 
     @Test
     void shouldRegisterUserSuccessfully() throws Exception {
@@ -324,4 +332,84 @@ class AuthControllerTest {
 
             verify(authService, never()).login(any(LoginRequest.class));
         }
+
+
+        @Test
+        void shouldRequestPasswordResetSuccessfully() throws Exception {
+
+            ForgotPasswordRequest request = new ForgotPasswordRequest();
+            request.setEmail("jean@example.com");
+
+            doNothing().when(passwordResetService)
+                    .requestPasswordReset("jean@example.com");
+
+            mockMvc.perform(post("/api/auth/forgot-password")
+                            .contentType(MediaType.APPLICATION_JSON)
+                            .content(objectMapper.writeValueAsString(request)))
+                    .andExpect(status().isAccepted())
+                    .andExpect(content().string(
+                            org.hamcrest.Matchers.containsString(
+                                    "Si un compte correspond")));
+
+            verify(passwordResetService)
+                    .requestPasswordReset("jean@example.com");
+        }
+
+        @Test
+        void shouldRejectForgotPasswordWithInvalidEmail() throws Exception {
+
+            ForgotPasswordRequest request = new ForgotPasswordRequest();
+            request.setEmail("invalid-email");
+
+            mockMvc.perform(post("/api/auth/forgot-password")
+                            .contentType(MediaType.APPLICATION_JSON)
+                            .content(objectMapper.writeValueAsString(request)))
+                    .andExpect(status().isBadRequest());
+
+            verifyNoInteractions(passwordResetService);
+        }
+
+        @Test
+        void shouldResetPasswordSuccessfully() throws Exception {
+
+            ResetPasswordRequest request = new ResetPasswordRequest();
+            request.setToken("valid-reset-token");
+            request.setNewPassword("NewPassword123!");
+
+            doNothing().when(passwordResetService)
+                    .resetPassword("valid-reset-token", "NewPassword123!");
+
+            mockMvc.perform(post("/api/auth/reset-password")
+                            .contentType(MediaType.APPLICATION_JSON)
+                            .content(objectMapper.writeValueAsString(request)))
+                    .andExpect(status().isOk())
+                    .andExpect(content().string(
+                            org.hamcrest.Matchers.containsString(
+                                    "réinitialisé avec succès")));
+
+            verify(passwordResetService)
+                    .resetPassword("valid-reset-token", "NewPassword123!");
+        }
+
+        @Test
+        void shouldReturnBadRequestWhenResetTokenIsInvalid() throws Exception {
+
+            ResetPasswordRequest request = new ResetPasswordRequest();
+            request.setToken("invalid-reset-token");
+            request.setNewPassword("NewPassword123!");
+
+            doThrow(new InvalidPasswordResetTokenException(
+                    "Le lien de réinitialisation est invalide ou expiré."))
+                    .when(passwordResetService)
+                    .resetPassword("invalid-reset-token", "NewPassword123!");
+
+            mockMvc.perform(post("/api/auth/reset-password")
+                            .contentType(MediaType.APPLICATION_JSON)
+                            .content(objectMapper.writeValueAsString(request)))
+                    .andExpect(status().isBadRequest());
+
+            verify(passwordResetService)
+                    .resetPassword("invalid-reset-token", "NewPassword123!");
+        }
+
 }

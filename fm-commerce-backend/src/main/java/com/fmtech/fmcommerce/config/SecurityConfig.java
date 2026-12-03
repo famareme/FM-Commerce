@@ -18,6 +18,12 @@ import jakarta.servlet.http.HttpServletResponse;
 import org.springframework.security.authentication.AuthenticationManager;
 import org.springframework.security.config.annotation.authentication.configuration.AuthenticationConfiguration;
 
+import java.util.List;
+
+import org.springframework.web.cors.CorsConfiguration;
+import org.springframework.web.cors.CorsConfigurationSource;
+import org.springframework.web.cors.UrlBasedCorsConfigurationSource;
+
 @Configuration
 public class SecurityConfig {
 
@@ -28,6 +34,8 @@ public class SecurityConfig {
                     jwtAuthenticationConverter) throws Exception {
 
         http
+            .cors(cors -> cors.configurationSource(corsConfigurationSource()))
+
             .sessionManagement(session -> session
                 .sessionCreationPolicy(SessionCreationPolicy.STATELESS)
             )
@@ -85,6 +93,24 @@ public class SecurityConfig {
                     "/api/products/**"
                 ).hasRole("ADMIN")
 
+                // Consultation de toutes les commandes réservée aux administrateurs
+                .requestMatchers(HttpMethod.GET, "/api/orders/admin").hasRole("ADMIN")
+
+                // Modification du statut des commandes réservée aux administrateurs
+                .requestMatchers(
+                    HttpMethod.PATCH,
+                    "/api/orders/admin/*/status"
+                ).hasRole("ADMIN")
+
+                // Création des commandes réservée aux clients
+                .requestMatchers(HttpMethod.POST, "/api/orders").hasRole("CLIENT")
+
+                // Annulation des commandes réservée aux clients
+                .requestMatchers(
+                    HttpMethod.PATCH,
+                    "/api/orders/*/cancel"
+                ).hasRole("CLIENT")
+
                 // Toutes les autres routes nécessitent une authentification
                 .anyRequest().authenticated()
             )
@@ -132,6 +158,37 @@ public class SecurityConfig {
             );
 
         return http.build();
+    }
+
+    @Bean
+    public CorsConfigurationSource corsConfigurationSource() {
+
+        CorsConfiguration configuration = new CorsConfiguration();
+
+        configuration.setAllowedOrigins(
+            List.of("http://localhost:4200")
+        );
+
+        configuration.setAllowedMethods(
+            List.of("GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS")
+        );
+
+        configuration.setAllowedHeaders(
+            List.of("Authorization", "Content-Type", "Accept")
+        );
+
+        configuration.setExposedHeaders(
+            List.of("Authorization")
+        );
+
+        configuration.setAllowCredentials(true);
+
+        UrlBasedCorsConfigurationSource source =
+            new UrlBasedCorsConfigurationSource();
+
+        source.registerCorsConfiguration("/**", configuration);
+
+        return source;
     }
 
     @Bean

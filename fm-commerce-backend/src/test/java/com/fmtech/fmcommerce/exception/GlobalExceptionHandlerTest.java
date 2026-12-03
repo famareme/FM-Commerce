@@ -154,4 +154,25 @@ void shouldReturn404WhenProductIsNotFound() {
         void testMethod() {
         }
     }
+
+
+    @Test
+        void shouldReturn400WhenOrderExceptionOccurs() {
+
+        OrderException exception =
+                new OrderException("Insufficient stock for product: Laptop Dell");
+
+        ResponseEntity<GlobalExceptionHandler.ApiError> response =
+                handler.handleOrderException(exception);
+
+        assertEquals(HttpStatus.BAD_REQUEST, response.getStatusCode());
+        assertNotNull(response.getBody());
+        assertEquals(400, response.getBody().status());
+        assertEquals("Bad Request", response.getBody().error());
+        assertEquals(
+                "Insufficient stock for product: Laptop Dell",
+                response.getBody().message()
+        );
+        assertNotNull(response.getBody().timestamp());
+        }
 }

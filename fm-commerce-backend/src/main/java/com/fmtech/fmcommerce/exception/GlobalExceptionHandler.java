@@ -64,6 +64,25 @@ public class GlobalExceptionHandler {
     // Gestion des erreurs inattendues : HTTP 500
     // ==========================================
 
+    // ==========================================
+// Gestion des erreurs de commande : HTTP 400
+// ==========================================
+
+@ExceptionHandler(OrderException.class)
+public ResponseEntity<ApiError> handleOrderException(
+        OrderException ex) {
+
+    ApiError error = new ApiError(
+            HttpStatus.BAD_REQUEST.value(),
+            "Bad Request",
+            ex.getMessage(),
+            LocalDateTime.now()
+    );
+
+    return ResponseEntity
+            .status(HttpStatus.BAD_REQUEST)
+            .body(error);
+}
     @ExceptionHandler(Exception.class)
     public ResponseEntity<ApiError> handleGlobalException(Exception ex) {
 
@@ -76,6 +95,26 @@ public class GlobalExceptionHandler {
 
         return ResponseEntity
                 .status(HttpStatus.INTERNAL_SERVER_ERROR)
+                .body(error);
+    }
+
+    // ==========================================
+    // Token de réinitialisation invalide : HTTP 400
+    // ==========================================
+
+    @ExceptionHandler(InvalidPasswordResetTokenException.class)
+    public ResponseEntity<ApiError> handleInvalidPasswordResetToken(
+            InvalidPasswordResetTokenException ex) {
+
+        ApiError error = new ApiError(
+                HttpStatus.BAD_REQUEST.value(),
+                "Bad Request",
+                ex.getMessage(),
+                LocalDateTime.now()
+        );
+
+        return ResponseEntity
+                .status(HttpStatus.BAD_REQUEST)
                 .body(error);
     }
 
