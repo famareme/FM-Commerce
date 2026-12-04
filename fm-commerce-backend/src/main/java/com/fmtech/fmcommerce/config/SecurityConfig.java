@@ -166,7 +166,10 @@ public class SecurityConfig {
         CorsConfiguration configuration = new CorsConfiguration();
 
         configuration.setAllowedOrigins(
-            List.of("http://localhost:4200")
+            List.of(
+                "http://localhost:4200",
+                "https://fm-commerce-front-end.vercel.app"
+            )
         );
 
         configuration.setAllowedMethods(
