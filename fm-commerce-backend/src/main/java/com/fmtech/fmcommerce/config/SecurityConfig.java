@@ -59,7 +59,11 @@ public class SecurityConfig {
                 ).permitAll()
 
                 // Health check
-                .requestMatchers("/actuator/health").permitAll()
+                // Health check public pour Render et les contrôles de disponibilité
+                .requestMatchers(
+                    "/actuator/health",
+                    "/actuator/health/**"
+                ).permitAll()
 
                 // Lecture publique du catalogue
                 .requestMatchers(
