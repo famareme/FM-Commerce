@@ -115,6 +115,24 @@ public class SecurityConfig {
                     "/api/orders/*/cancel"
                 ).hasRole("CLIENT")
 
+                // Webhook Stripe : accès public, signature vérifiée dans le contrôleur
+                .requestMatchers(
+                    HttpMethod.POST,
+                    "/api/payments/webhook"
+                ).permitAll()
+
+                // Création d'une session Stripe réservée aux clients
+                .requestMatchers(
+                    HttpMethod.POST,
+                    "/api/payments/checkout"
+                ).hasRole("CLIENT")
+
+                // Consultation du statut d'une commande réservée aux clients
+                .requestMatchers(
+                    HttpMethod.GET,
+                    "/api/payments/orders/*/status"
+                ).hasRole("CLIENT")
+
                 // Toutes les autres routes nécessitent une authentification
                 .anyRequest().authenticated()
             )

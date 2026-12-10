@@ -4,6 +4,7 @@ package com.fmtech.fmcommerce.service;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
@@ -126,6 +127,159 @@ class OrderServiceTest {
         verify(userRepository).findByEmail("client@test.com");
         verify(productRepository).findByIdWithLock(1L);
         verify(orderRepository).save(any(Order.class));
+    }
+
+
+    @Test
+    void shouldCreateOrderEntitySuccessfullyWithoutSavingIt() {
+
+        User user = new User();
+
+        when(userRepository.findByEmail("client@test.com"))
+                .thenReturn(Optional.of(user));
+
+        Product product = new Product();
+        product.setId(1L);
+        product.setName("Laptop Dell");
+        product.setPrice(new BigDecimal("899.99"));
+        product.setStockQuantity(10);
+        product.setActive(true);
+
+        when(productRepository.findByIdWithLock(1L))
+                .thenReturn(Optional.of(product));
+
+        OrderItemRequest itemRequest = new OrderItemRequest();
+        itemRequest.setProductId(1L);
+        itemRequest.setQuantity(2);
+
+        OrderRequest request = new OrderRequest();
+        request.setFirstName("Fatou");
+        request.setLastName("Seck");
+        request.setEmail("client@test.com");
+        request.setPhone("5141234567");
+        request.setAddress("123 Rue Principale");
+        request.setCity("Montréal");
+        request.setProvince("Québec");
+        request.setPostalCode("H2X 1Y4");
+        request.setItems(List.of(itemRequest));
+
+        Order order = orderService.createOrderEntity(
+                request, "client@test.com");
+
+        assertNotNull(order);
+        assertEquals(user, order.getUser());
+        assertEquals(OrderStatus.PENDING, order.getStatus());
+        assertEquals(new BigDecimal("1799.98"), order.getTotalAmount());
+        assertEquals("Fatou", order.getFirstName());
+        assertEquals("Seck", order.getLastName());
+        assertEquals("client@test.com", order.getEmail());
+        assertEquals("5141234567", order.getPhone());
+        assertEquals("123 Rue Principale", order.getShippingAddress());
+        assertEquals("Montréal", order.getCity());
+        assertEquals("Québec", order.getProvince());
+        assertEquals("H2X 1Y4", order.getPostalCode());
+        assertNotNull(order.getOrderDate());
+
+        assertEquals(1, order.getItems().size());
+        assertEquals(8, product.getStockQuantity());
+
+        verify(orderRepository, org.mockito.Mockito.never())
+                .save(any(Order.class));
+    }
+
+
+    @Test
+    void shouldCreateAndSavePendingOrderSuccessfully() {
+
+        User user = new User();
+
+        when(userRepository.findByEmail("client@test.com"))
+                .thenReturn(Optional.of(user));
+
+        Product product = new Product();
+        product.setId(1L);
+        product.setName("Laptop Dell");
+        product.setPrice(new BigDecimal("899.99"));
+        product.setStockQuantity(10);
+        product.setActive(true);
+
+        when(productRepository.findByIdWithLock(1L))
+                .thenReturn(Optional.of(product));
+
+        OrderItemRequest itemRequest = new OrderItemRequest();
+        itemRequest.setProductId(1L);
+        itemRequest.setQuantity(2);
+
+        OrderRequest request = new OrderRequest();
+        request.setFirstName("Fatou");
+        request.setLastName("Seck");
+        request.setEmail("client@test.com");
+        request.setPhone("5141234567");
+        request.setAddress("123 Rue Principale");
+        request.setCity("Montréal");
+        request.setProvince("Québec");
+        request.setPostalCode("H2X 1Y4");
+        request.setItems(List.of(itemRequest));
+
+        when(orderRepository.save(any(Order.class)))
+                .thenAnswer(invocation -> {
+                    Order order = invocation.getArgument(0);
+                    order.setId(1L);
+                    return order;
+                });
+
+        Order order = orderService.createAndSavePendingOrder(
+                request, "client@test.com");
+
+        assertNotNull(order);
+        assertEquals(1L, order.getId());
+        assertEquals(user, order.getUser());
+        assertEquals(OrderStatus.PENDING, order.getStatus());
+        assertEquals(new BigDecimal("1799.98"), order.getTotalAmount());
+        assertEquals(1, order.getItems().size());
+        assertEquals(8, product.getStockQuantity());
+
+        verify(userRepository).findByEmail("client@test.com");
+        verify(productRepository).findByIdWithLock(1L);
+        verify(orderRepository).save(any(Order.class));
+    }
+
+
+    @Test
+    void shouldThrowExceptionWhenCreatingAndSavingPendingOrderForUnknownUser() {
+
+        when(userRepository.findByEmail("unknown@test.com"))
+                .thenReturn(Optional.empty());
+
+        OrderRequest request = new OrderRequest();
+
+        assertThrows(
+                OrderException.class,
+                () -> orderService.createAndSavePendingOrder(
+                        request, "unknown@test.com"));
+
+        verify(productRepository, never()).findByIdWithLock(any());
+        verify(orderRepository, never()).save(any(Order.class));
+    }
+
+    @Test
+    void shouldThrowExceptionWhenCreatingOrderEntityForUnknownUser() {
+
+        when(userRepository.findByEmail("unknown@test.com"))
+                .thenReturn(Optional.empty());
+
+        OrderRequest request = new OrderRequest();
+
+        assertThrows(
+                OrderException.class,
+                () -> orderService.createOrderEntity(
+                        request, "unknown@test.com"));
+
+        verify(productRepository, org.mockito.Mockito.never())
+                .findByIdWithLock(any());
+
+        verify(orderRepository, org.mockito.Mockito.never())
+                .save(any(Order.class));
     }
 
 
@@ -905,4 +1059,139 @@ void shouldAllowPendingOrderToBeCancelled() {
 
         assertEquals(OrderStatus.DELIVERED, response.getStatus());
     }
+
+
+    @Test
+    void shouldCancelPendingOrderAndRestoreStock() {
+
+        Product product = new Product();
+        product.setId(1L);
+        product.setStockQuantity(8);
+
+        OrderItem item = new OrderItem();
+        item.setProduct(product);
+        item.setQuantity(2);
+
+        Order order = new Order();
+        order.setId(1L);
+        order.setStatus(OrderStatus.PENDING);
+        order.setItems(List.of(item));
+
+        when(orderRepository.findByIdWithLock(1L))
+                .thenReturn(Optional.of(order));
+
+        when(productRepository.findByIdWithLock(1L))
+                .thenReturn(Optional.of(product));
+
+        orderService.cancelPendingOrder(1L);
+
+        assertEquals(10, product.getStockQuantity());
+        assertEquals(OrderStatus.CANCELLED, order.getStatus());
+
+        verify(orderRepository).save(order);
+    }
+
+    @Test
+    void shouldNotRestoreStockWhenOrderIsAlreadyCancelled() {
+
+        Order order = new Order();
+        order.setId(1L);
+        order.setStatus(OrderStatus.CANCELLED);
+
+        when(orderRepository.findByIdWithLock(1L))
+                .thenReturn(Optional.of(order));
+
+        orderService.cancelPendingOrder(1L);
+
+        verify(productRepository, org.mockito.Mockito.never())
+                .findByIdWithLock(any());
+
+        verify(orderRepository, org.mockito.Mockito.never())
+                .save(any(Order.class));
+    }
+
+    @Test
+    void shouldThrowExceptionWhenOrderDoesNotExistDuringPendingCancellation() {
+
+        when(orderRepository.findByIdWithLock(99L))
+                .thenReturn(Optional.empty());
+
+        assertThrows(
+                OrderException.class,
+                () -> orderService.cancelPendingOrder(99L));
+
+        verify(productRepository, org.mockito.Mockito.never())
+                .findByIdWithLock(any());
+
+        verify(orderRepository, org.mockito.Mockito.never())
+                .save(any(Order.class));
+    }
+
+		@Test
+		void shouldThrowExceptionWhenProductDoesNotExistDuringPendingCancellation() {
+			Order order = new Order();
+			order.setId(1L);
+			order.setStatus(OrderStatus.PENDING);
+
+			Product product = new Product();
+			product.setId(10L);
+
+			OrderItem item = new OrderItem();
+			item.setProduct(product);
+			item.setQuantity(2);
+
+			order.setItems(List.of(item));
+
+			when(orderRepository.findByIdWithLock(1L))
+							.thenReturn(Optional.of(order));
+			when(productRepository.findByIdWithLock(10L))
+							.thenReturn(Optional.empty());
+
+			assertThrows(ProductNotFoundException.class,
+							() -> orderService.cancelPendingOrder(1L));
+
+			verify(orderRepository, never()).save(any(Order.class));
+		}
+
+		@Test
+    void shouldSaveStripeSessionIdWhenOrderIsPending() {
+        Order order = new Order();
+        order.setId(42L);
+        order.setStatus(OrderStatus.PENDING);
+
+        when(orderRepository.findByIdWithLock(42L))
+                .thenReturn(Optional.of(order));
+
+        orderService.saveStripeSessionId(42L, "cs_test_123");
+
+        assertEquals("cs_test_123", order.getStripeSessionId());
+        verify(orderRepository).save(order);
+    }
+
+    @Test
+    void shouldThrowExceptionWhenOrderDoesNotExistWhenSavingStripeSessionId() {
+        when(orderRepository.findByIdWithLock(99L))
+                .thenReturn(Optional.empty());
+
+        assertThrows(OrderException.class,
+                () -> orderService.saveStripeSessionId(99L, "cs_test_123"));
+
+        verify(orderRepository, never()).save(any(Order.class));
+    }
+
+    @Test
+    void shouldThrowExceptionWhenOrderIsNotPendingWhenSavingStripeSessionId() {
+        Order order = new Order();
+        order.setId(42L);
+        order.setStatus(OrderStatus.CONFIRMED);
+
+        when(orderRepository.findByIdWithLock(42L))
+                .thenReturn(Optional.of(order));
+
+        assertThrows(OrderException.class,
+                () -> orderService.saveStripeSessionId(42L, "cs_test_123"));
+
+        verify(orderRepository, never()).save(any(Order.class));
+    }
+
 }

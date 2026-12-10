@@ -175,4 +175,24 @@ void shouldReturn404WhenProductIsNotFound() {
         );
         assertNotNull(response.getBody().timestamp());
         }
+
+				@Test
+				void shouldReturn502WhenPaymentExceptionOccurs() {
+
+						PaymentException exception =
+										new PaymentException("Stripe payment service unavailable");
+
+						ResponseEntity<GlobalExceptionHandler.ApiError> response =
+										handler.handlePaymentException(exception);
+
+						assertEquals(HttpStatus.BAD_GATEWAY, response.getStatusCode());
+						assertNotNull(response.getBody());
+						assertEquals(502, response.getBody().status());
+						assertEquals("Bad Gateway", response.getBody().error());
+						assertEquals(
+										"Stripe payment service unavailable",
+										response.getBody().message()
+						);
+						assertNotNull(response.getBody().timestamp());
+				}
 }

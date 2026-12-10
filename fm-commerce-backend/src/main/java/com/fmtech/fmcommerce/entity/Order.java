@@ -34,16 +34,16 @@ public class Order {
     private User user;
 
     @Column(nullable = false, length = 100)
-private String firstName;
+    private String firstName;
 
-@Column(nullable = false, length = 100)
-private String lastName;
+    @Column(nullable = false, length = 100)
+    private String lastName;
 
-@Column(nullable = false, length = 255)
-private String email;
+    @Column(nullable = false, length = 255)
+    private String email;
 
-@Column(nullable = false, length = 30)
-private String phone;
+    @Column(nullable = false, length = 30)
+    private String phone;
 
     @Column(nullable = false)
     private LocalDateTime orderDate;
@@ -54,6 +54,9 @@ private String phone;
 
     @Column(nullable = false, precision = 12, scale = 2)
     private BigDecimal totalAmount;
+
+    @Column(name = "stripe_session_id", unique = true, length = 255)
+    private String stripeSessionId;
 
     @Column(nullable = false, length = 255)
     private String shippingAddress;
@@ -181,17 +184,24 @@ private String phone;
         this.postalCode = postalCode;
     }
 
-    public List<OrderItem> getItems() {
-        return items;
-    }
+		public List<OrderItem> getItems() {
+			return items;
+		}
 
-    public void setItems(List<OrderItem> items) {
-        this.items = items;
-    }
+		public void setItems(List<OrderItem> items) {
+			this.items = items;
+		}
 
-    public void addItem(OrderItem item) {
-        items.add(item);
-        item.setOrder(this);
-    }
-}
+		public void addItem(OrderItem item) {
+			items.add(item);
+			item.setOrder(this);
+		}
 
+		public String getStripeSessionId() {
+			return stripeSessionId;
+		}
+
+		public void setStripeSessionId(String stripeSessionId) {
+			this.stripeSessionId = stripeSessionId;
+		}
+	}

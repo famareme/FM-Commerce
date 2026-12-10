@@ -10,8 +10,8 @@ import org.springframework.web.bind.MethodArgumentNotValidException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
 
-import io.swagger.v3.oas.annotations.media.Schema;
 
+import io.swagger.v3.oas.annotations.media.Schema;
 
 import org.springframework.security.core.AuthenticationException;
 
@@ -83,7 +83,28 @@ public ResponseEntity<ApiError> handleOrderException(
             .status(HttpStatus.BAD_REQUEST)
             .body(error);
 }
-    @ExceptionHandler(Exception.class)
+
+
+// ==========================================
+// Erreur de communication avec le service de paiement : HTTP 502
+// ==========================================
+
+@ExceptionHandler(PaymentException.class)
+public ResponseEntity<ApiError> handlePaymentException(
+        PaymentException ex) {
+
+    ApiError error = new ApiError(
+            HttpStatus.BAD_GATEWAY.value(),
+            "Bad Gateway",
+            ex.getMessage(),
+            LocalDateTime.now()
+    );
+
+    return ResponseEntity
+            .status(HttpStatus.BAD_GATEWAY)
+            .body(error);
+}
+@ExceptionHandler(Exception.class)
     public ResponseEntity<ApiError> handleGlobalException(Exception ex) {
 
         ApiError error = new ApiError(
