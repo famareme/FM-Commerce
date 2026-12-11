@@ -156,6 +156,17 @@ public class OrderService {
         .toList();
   }
 
+  @Transactional(readOnly = true)
+  public OrderResponse getMyOrder(Long orderId, String userEmail) {
+
+    Order order =
+        orderRepository
+            .findByIdAndUserEmail(orderId, userEmail)
+            .orElseThrow(() -> new OrderException("Commande introuvable."));
+
+    return toOrderResponse(order);
+  }
+
   @Transactional
   public void cancelPendingOrder(Long orderId) {
 
@@ -275,6 +286,33 @@ public class OrderService {
 
       case DELIVERED, CANCELLED -> false;
     };
+  }
+
+  // ==========================================
+  // CONFIRMER LE PAIEMENT STRIPE (WEBHOOK)
+  // ==========================================
+
+  @Transactional
+  public void confirmStripePayment(String stripeSessionId) {
+
+    Order order =
+        orderRepository
+            .findByStripeSessionId(stripeSessionId)
+            .orElseThrow(
+                () -> new OrderException("Commande introuvable pour cette session Stripe."));
+
+    // Un webhook peut être envoyé plusieurs fois par Stripe.
+    if (order.getStatus() == OrderStatus.CONFIRMED) {
+      return;
+    }
+
+    if (order.getStatus() != OrderStatus.PENDING) {
+      throw new OrderException("La commande n'est plus en attente de paiement.");
+    }
+
+    order.setStatus(OrderStatus.CONFIRMED);
+
+    orderRepository.save(order);
   }
 
   // ==========================================
