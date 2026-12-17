@@ -3,7 +3,9 @@ package com.fmtech.fmcommerce.controller;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.verifyNoMoreInteractions;
 import static org.mockito.Mockito.when;
 
 import com.fmtech.fmcommerce.dto.CheckoutResponse;
@@ -114,5 +116,60 @@ class PaymentControllerTest {
 
     assertEquals(exception, thrown);
     verify(stripeWebhookService).handleWebhook(payload, signature);
+  }
+
+  @Test
+  void shouldReconcileStripePaymentSuccessfully() {
+
+    String stripeSessionId = "cs_test_123";
+
+    ResponseEntity<Void> response = paymentController.reconcileStripePayment(stripeSessionId);
+
+    assertEquals(HttpStatus.NO_CONTENT, response.getStatusCode());
+
+    verify(paymentService).reconcileStripePayment(stripeSessionId);
+    verifyNoMoreInteractions(paymentService);
+  }
+
+  @Test
+  void shouldCancelPaymentSuccessfully() {
+
+    Long orderId = 42L;
+    String userEmail = "client@test.com";
+    String stripeSessionId = "cs_test_123";
+
+    when(authentication.getName()).thenReturn(userEmail);
+    when(orderService.getMyStripeSessionId(orderId, userEmail)).thenReturn(stripeSessionId);
+    when(paymentService.expireCheckoutSession(stripeSessionId)).thenReturn(true);
+
+    ResponseEntity<Void> response = paymentController.cancelPayment(orderId, authentication);
+
+    assertEquals(HttpStatus.NO_CONTENT, response.getStatusCode());
+
+    verify(authentication).getName();
+    verify(orderService).getMyStripeSessionId(orderId, userEmail);
+    verify(paymentService).expireCheckoutSession(stripeSessionId);
+    verify(orderService).cancelPendingOrder(orderId);
+  }
+
+  @Test
+  void shouldReturnConflictWhenStripeSessionCannotBeExpired() {
+
+    Long orderId = 42L;
+    String userEmail = "client@test.com";
+    String stripeSessionId = "cs_test_123";
+
+    when(authentication.getName()).thenReturn(userEmail);
+    when(orderService.getMyStripeSessionId(orderId, userEmail)).thenReturn(stripeSessionId);
+    when(paymentService.expireCheckoutSession(stripeSessionId)).thenReturn(false);
+
+    ResponseEntity<Void> response = paymentController.cancelPayment(orderId, authentication);
+
+    assertEquals(HttpStatus.CONFLICT, response.getStatusCode());
+
+    verify(authentication).getName();
+    verify(orderService).getMyStripeSessionId(orderId, userEmail);
+    verify(paymentService).expireCheckoutSession(stripeSessionId);
+    verify(orderService, never()).cancelPendingOrder(orderId);
   }
 }

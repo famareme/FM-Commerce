@@ -68,6 +68,17 @@ public class PaymentController {
   }
 
   @Operation(
+      summary = "Reconcile an existing Stripe payment",
+      description = "Verifies an existing paid Stripe session and confirms its order.")
+  @PostMapping("/admin/reconcile/{stripeSessionId}")
+  public ResponseEntity<Void> reconcileStripePayment(@PathVariable String stripeSessionId) {
+
+    paymentService.reconcileStripePayment(stripeSessionId);
+
+    return ResponseEntity.noContent().build();
+  }
+
+  @Operation(
       summary = "Receive Stripe webhook events",
       description = "Verifies Stripe webhook signatures and processes completed payments.")
   @PostMapping("/webhook")
@@ -77,5 +88,32 @@ public class PaymentController {
       throws SignatureVerificationException {
 
     stripeWebhookService.handleWebhook(payload, signature);
+  }
+
+  @Operation(
+      summary = "Cancel an unpaid Stripe checkout",
+      description =
+          "Expires the Stripe Checkout session and cancels the pending order if payment was not"
+              + " completed.")
+  @PostMapping("/orders/{orderId}/cancel")
+  public ResponseEntity<Void> cancelPayment(
+      @PathVariable Long orderId, Authentication authentication) {
+
+    String userEmail = authentication.getName();
+
+    // Vérifier que la commande appartient à l'utilisateur.
+    String stripeSessionId = orderService.getMyStripeSessionId(orderId, userEmail);
+
+    // Expirer la session Stripe avant de libérer le stock.
+    boolean expired = paymentService.expireCheckoutSession(stripeSessionId);
+
+    if (!expired) {
+      return ResponseEntity.status(HttpStatus.CONFLICT).build();
+    }
+
+    // Annuler la commande et restituer le stock.
+    orderService.cancelPendingOrder(orderId);
+
+    return ResponseEntity.noContent().build();
   }
 }

@@ -97,6 +97,7 @@ public class OrderService {
     order.setPostalCode(request.getPostalCode());
     order.setOrderDate(LocalDateTime.now());
     order.setStatus(OrderStatus.PENDING);
+    order.setDeliveryMethod(request.getDeliveryMethod());
 
     BigDecimal totalAmount = BigDecimal.ZERO;
 
@@ -167,6 +168,15 @@ public class OrderService {
     return toOrderResponse(order);
   }
 
+  @Transactional(readOnly = true)
+  public String getMyStripeSessionId(Long orderId, String userEmail) {
+    return orderRepository
+        .findStripeSessionIdByIdAndUserEmail(orderId, userEmail)
+        .filter(sessionId -> !sessionId.isBlank())
+        .orElseThrow(
+            () -> new OrderException("Commande introuvable ou aucune session Stripe associée."));
+  }
+
   @Transactional
   public void cancelPendingOrder(Long orderId) {
 
@@ -216,7 +226,7 @@ public class OrderService {
 
     Order order =
         orderRepository
-            .findByIdAndUserEmail(orderId, userEmail)
+            .findByIdAndUserEmailWithLock(orderId, userEmail)
             .orElseThrow(() -> new OrderException("Commande introuvable."));
 
     if (order.getStatus() != OrderStatus.PENDING && order.getStatus() != OrderStatus.CONFIRMED) {
@@ -316,6 +326,53 @@ public class OrderService {
   }
 
   // ==========================================
+  // RECONCILIER LE PAIEMENT STRIPE
+  // ==========================================
+
+  @Transactional
+  public void reconcileStripePayment(
+      String stripeSessionId,
+      Long amountTotalInCents,
+      String currency,
+      String metadataOrderId,
+      String clientReferenceId) {
+
+    Order order =
+        orderRepository
+            .findByStripeSessionId(stripeSessionId)
+            .orElseThrow(
+                () -> new OrderException("Commande introuvable pour cette session Stripe."));
+
+    if (amountTotalInCents == null
+        || order.getTotalAmount().movePointRight(2).longValueExact() != amountTotalInCents) {
+      throw new OrderException("Le montant payé ne correspond pas au montant de la commande.");
+    }
+
+    if (!"cad".equalsIgnoreCase(currency)) {
+      throw new OrderException("La devise du paiement est invalide.");
+    }
+
+    String expectedOrderId = order.getId().toString();
+
+    if (!expectedOrderId.equals(metadataOrderId) || !expectedOrderId.equals(clientReferenceId)) {
+      throw new OrderException("Les références de la commande ne correspondent pas.");
+    }
+
+    // Un appel répété reste idempotent, après validation des données Stripe.
+    if (order.getStatus() == OrderStatus.CONFIRMED) {
+      return;
+    }
+
+    if (order.getStatus() != OrderStatus.PENDING) {
+      throw new OrderException("La commande n'est plus en attente de paiement.");
+    }
+
+    order.setStatus(OrderStatus.CONFIRMED);
+
+    orderRepository.save(order);
+  }
+
+  // ==========================================
   // MÉTHODES PRIVÉES : conversion des réponses
   // ==========================================
 
@@ -326,6 +383,7 @@ public class OrderService {
     response.setId(order.getId());
     response.setOrderDate(order.getOrderDate());
     response.setStatus(order.getStatus());
+    response.setDeliveryMethod(order.getDeliveryMethod());
     response.setTotalAmount(order.getTotalAmount());
 
     response.setFirstName(order.getFirstName());

@@ -440,7 +440,7 @@ class OrderServiceTest {
     order.setTotalAmount(new BigDecimal("1799.98"));
     order.setItems(List.of(item));
 
-    when(orderRepository.findByIdAndUserEmail(1L, "client@test.com"))
+    when(orderRepository.findByIdAndUserEmailWithLock(1L, "client@test.com"))
         .thenReturn(Optional.of(order));
 
     when(productRepository.findByIdWithLock(1L)).thenReturn(Optional.of(product));
@@ -458,7 +458,7 @@ class OrderServiceTest {
     // Vérifier la restauration du stock
     assertEquals(10, product.getStockQuantity());
 
-    verify(orderRepository).findByIdAndUserEmail(1L, "client@test.com");
+    verify(orderRepository).findByIdAndUserEmailWithLock(1L, "client@test.com");
 
     verify(productRepository).findByIdWithLock(1L);
     verify(orderRepository).save(order);
@@ -486,7 +486,7 @@ class OrderServiceTest {
     order.setTotalAmount(new BigDecimal("2699.97"));
     order.setItems(List.of(item));
 
-    when(orderRepository.findByIdAndUserEmail(2L, "client@test.com"))
+    when(orderRepository.findByIdAndUserEmailWithLock(2L, "client@test.com"))
         .thenReturn(Optional.of(order));
 
     when(productRepository.findByIdWithLock(1L)).thenReturn(Optional.of(product));
@@ -502,7 +502,7 @@ class OrderServiceTest {
 
     assertEquals(8, product.getStockQuantity());
 
-    verify(orderRepository).findByIdAndUserEmail(2L, "client@test.com");
+    verify(orderRepository).findByIdAndUserEmailWithLock(2L, "client@test.com");
 
     verify(productRepository).findByIdWithLock(1L);
     verify(orderRepository).save(order);
@@ -516,13 +516,13 @@ class OrderServiceTest {
     order.setId(3L);
     order.setStatus(OrderStatus.PROCESSING);
 
-    when(orderRepository.findByIdAndUserEmail(3L, "client@test.com"))
+    when(orderRepository.findByIdAndUserEmailWithLock(3L, "client@test.com"))
         .thenReturn(Optional.of(order));
 
     // Act & Assert
     assertThrows(OrderException.class, () -> orderService.cancelOrder(3L, "client@test.com"));
 
-    verify(orderRepository).findByIdAndUserEmail(3L, "client@test.com");
+    verify(orderRepository).findByIdAndUserEmailWithLock(3L, "client@test.com");
 
     verify(productRepository, org.mockito.Mockito.never()).findByIdWithLock(any());
 
@@ -537,13 +537,13 @@ class OrderServiceTest {
     order.setId(4L);
     order.setStatus(OrderStatus.SHIPPED);
 
-    when(orderRepository.findByIdAndUserEmail(4L, "client@test.com"))
+    when(orderRepository.findByIdAndUserEmailWithLock(4L, "client@test.com"))
         .thenReturn(Optional.of(order));
 
     // Act & Assert
     assertThrows(OrderException.class, () -> orderService.cancelOrder(4L, "client@test.com"));
 
-    verify(orderRepository).findByIdAndUserEmail(4L, "client@test.com");
+    verify(orderRepository).findByIdAndUserEmailWithLock(4L, "client@test.com");
 
     verify(productRepository, org.mockito.Mockito.never()).findByIdWithLock(any());
 
@@ -558,13 +558,13 @@ class OrderServiceTest {
     order.setId(5L);
     order.setStatus(OrderStatus.DELIVERED);
 
-    when(orderRepository.findByIdAndUserEmail(5L, "client@test.com"))
+    when(orderRepository.findByIdAndUserEmailWithLock(5L, "client@test.com"))
         .thenReturn(Optional.of(order));
 
     // Act & Assert
     assertThrows(OrderException.class, () -> orderService.cancelOrder(5L, "client@test.com"));
 
-    verify(orderRepository).findByIdAndUserEmail(5L, "client@test.com");
+    verify(orderRepository).findByIdAndUserEmailWithLock(5L, "client@test.com");
 
     verify(productRepository, org.mockito.Mockito.never()).findByIdWithLock(any());
 
@@ -579,13 +579,13 @@ class OrderServiceTest {
     order.setId(6L);
     order.setStatus(OrderStatus.CANCELLED);
 
-    when(orderRepository.findByIdAndUserEmail(6L, "client@test.com"))
+    when(orderRepository.findByIdAndUserEmailWithLock(6L, "client@test.com"))
         .thenReturn(Optional.of(order));
 
     // Act & Assert
     assertThrows(OrderException.class, () -> orderService.cancelOrder(6L, "client@test.com"));
 
-    verify(orderRepository).findByIdAndUserEmail(6L, "client@test.com");
+    verify(orderRepository).findByIdAndUserEmailWithLock(6L, "client@test.com");
 
     verify(productRepository, org.mockito.Mockito.never()).findByIdWithLock(any());
 
@@ -596,12 +596,13 @@ class OrderServiceTest {
   void shouldThrowExceptionWhenOrderDoesNotExistForUser() {
 
     // Arrange
-    when(orderRepository.findByIdAndUserEmail(99L, "client@test.com")).thenReturn(Optional.empty());
+    when(orderRepository.findByIdAndUserEmailWithLock(99L, "client@test.com"))
+        .thenReturn(Optional.empty());
 
     // Act & Assert
     assertThrows(OrderException.class, () -> orderService.cancelOrder(99L, "client@test.com"));
 
-    verify(orderRepository).findByIdAndUserEmail(99L, "client@test.com");
+    verify(orderRepository).findByIdAndUserEmailWithLock(99L, "client@test.com");
 
     verify(productRepository, org.mockito.Mockito.never()).findByIdWithLock(any());
 
@@ -624,7 +625,7 @@ class OrderServiceTest {
     order.setStatus(OrderStatus.PENDING);
     order.setItems(List.of(item));
 
-    when(orderRepository.findByIdAndUserEmail(7L, "client@test.com"))
+    when(orderRepository.findByIdAndUserEmailWithLock(7L, "client@test.com"))
         .thenReturn(Optional.of(order));
 
     when(productRepository.findByIdWithLock(10L)).thenReturn(Optional.empty());
@@ -633,7 +634,7 @@ class OrderServiceTest {
     assertThrows(
         ProductNotFoundException.class, () -> orderService.cancelOrder(7L, "client@test.com"));
 
-    verify(orderRepository).findByIdAndUserEmail(7L, "client@test.com");
+    verify(orderRepository).findByIdAndUserEmailWithLock(7L, "client@test.com");
 
     verify(productRepository).findByIdWithLock(10L);
 
@@ -1048,6 +1049,234 @@ class OrderServiceTest {
   }
 
   @Test
+  void shouldReconcileStripePaymentSuccessfully() {
+    Order order = new Order();
+    order.setId(42L);
+    order.setStripeSessionId("cs_test_123");
+    order.setStatus(OrderStatus.PENDING);
+    order.setTotalAmount(new BigDecimal("439.96"));
+
+    when(orderRepository.findByStripeSessionId("cs_test_123")).thenReturn(Optional.of(order));
+
+    orderService.reconcileStripePayment("cs_test_123", 43996L, "cad", "42", "42");
+
+    assertEquals(OrderStatus.CONFIRMED, order.getStatus());
+
+    verify(orderRepository).findByStripeSessionId("cs_test_123");
+    verify(orderRepository).save(order);
+    verify(productRepository, never()).findByIdWithLock(any());
+  }
+
+  @Test
+  void shouldRejectStripePaymentWhenAmountDoesNotMatchOrder() {
+    Order order = new Order();
+    order.setId(42L);
+    order.setStripeSessionId("cs_test_123");
+    order.setStatus(OrderStatus.PENDING);
+    order.setTotalAmount(new BigDecimal("439.96"));
+
+    when(orderRepository.findByStripeSessionId("cs_test_123")).thenReturn(Optional.of(order));
+
+    assertThrows(
+        OrderException.class,
+        () -> orderService.reconcileStripePayment("cs_test_123", 39996L, "cad", "42", "42"));
+
+    assertEquals(OrderStatus.PENDING, order.getStatus());
+    verify(orderRepository, never()).save(any(Order.class));
+  }
+
+  @Test
+  void shouldRejectStripePaymentWhenCurrencyIsNotCad() {
+    Order order = new Order();
+    order.setId(42L);
+    order.setStripeSessionId("cs_test_123");
+    order.setStatus(OrderStatus.PENDING);
+    order.setTotalAmount(new BigDecimal("439.96"));
+
+    when(orderRepository.findByStripeSessionId("cs_test_123")).thenReturn(Optional.of(order));
+
+    assertThrows(
+        OrderException.class,
+        () -> orderService.reconcileStripePayment("cs_test_123", 43996L, "usd", "42", "42"));
+
+    assertEquals(OrderStatus.PENDING, order.getStatus());
+    verify(orderRepository, never()).save(any(Order.class));
+  }
+
+  @Test
+  void shouldRejectStripePaymentWhenMetadataOrderIdDoesNotMatch() {
+    Order order = new Order();
+    order.setId(42L);
+    order.setStripeSessionId("cs_test_123");
+    order.setStatus(OrderStatus.PENDING);
+    order.setTotalAmount(new BigDecimal("439.96"));
+
+    when(orderRepository.findByStripeSessionId("cs_test_123")).thenReturn(Optional.of(order));
+
+    assertThrows(
+        OrderException.class,
+        () -> orderService.reconcileStripePayment("cs_test_123", 43996L, "cad", "99", "42"));
+
+    assertEquals(OrderStatus.PENDING, order.getStatus());
+    verify(orderRepository, never()).save(any(Order.class));
+  }
+
+  @Test
+  void shouldRejectStripePaymentWhenClientReferenceIdDoesNotMatch() {
+    Order order = new Order();
+    order.setId(42L);
+    order.setStripeSessionId("cs_test_123");
+    order.setStatus(OrderStatus.PENDING);
+    order.setTotalAmount(new BigDecimal("439.96"));
+
+    when(orderRepository.findByStripeSessionId("cs_test_123")).thenReturn(Optional.of(order));
+
+    assertThrows(
+        OrderException.class,
+        () -> orderService.reconcileStripePayment("cs_test_123", 43996L, "cad", "42", "99"));
+
+    assertEquals(OrderStatus.PENDING, order.getStatus());
+    verify(orderRepository, never()).save(any(Order.class));
+  }
+
+  @Test
+  void shouldNotSaveOrderWhenStripePaymentIsAlreadyConfirmedDuringReconciliation() {
+    Order order = new Order();
+    order.setId(42L);
+    order.setStripeSessionId("cs_test_123");
+    order.setStatus(OrderStatus.CONFIRMED);
+    order.setTotalAmount(new BigDecimal("439.96"));
+
+    when(orderRepository.findByStripeSessionId("cs_test_123")).thenReturn(Optional.of(order));
+
+    orderService.reconcileStripePayment("cs_test_123", 43996L, "cad", "42", "42");
+
+    assertEquals(OrderStatus.CONFIRMED, order.getStatus());
+    verify(orderRepository).findByStripeSessionId("cs_test_123");
+    verify(orderRepository, never()).save(any(Order.class));
+  }
+
+  @Test
+  void shouldThrowExceptionWhenStripeSessionDoesNotExistDuringReconciliation() {
+    when(orderRepository.findByStripeSessionId("cs_unknown")).thenReturn(Optional.empty());
+
+    assertThrows(
+        OrderException.class,
+        () -> orderService.reconcileStripePayment("cs_unknown", 43996L, "cad", "42", "42"));
+
+    verify(orderRepository).findByStripeSessionId("cs_unknown");
+    verify(orderRepository, never()).save(any(Order.class));
+  }
+
+  @Test
+  void shouldRejectStripePaymentWhenOrderIsCancelled() {
+    Order order = new Order();
+    order.setId(42L);
+    order.setStripeSessionId("cs_test_123");
+    order.setStatus(OrderStatus.CANCELLED);
+    order.setTotalAmount(new BigDecimal("439.96"));
+
+    when(orderRepository.findByStripeSessionId("cs_test_123")).thenReturn(Optional.of(order));
+
+    assertThrows(
+        OrderException.class,
+        () -> orderService.reconcileStripePayment("cs_test_123", 43996L, "cad", "42", "42"));
+
+    assertEquals(OrderStatus.CANCELLED, order.getStatus());
+    verify(orderRepository, never()).save(any(Order.class));
+  }
+
+  @Test
+  void shouldRejectStripePaymentWhenOrderIsProcessing() {
+    Order order = new Order();
+    order.setId(42L);
+    order.setStripeSessionId("cs_test_123");
+    order.setStatus(OrderStatus.PROCESSING);
+    order.setTotalAmount(new BigDecimal("439.96"));
+
+    when(orderRepository.findByStripeSessionId("cs_test_123")).thenReturn(Optional.of(order));
+
+    assertThrows(
+        OrderException.class,
+        () -> orderService.reconcileStripePayment("cs_test_123", 43996L, "cad", "42", "42"));
+
+    assertEquals(OrderStatus.PROCESSING, order.getStatus());
+    verify(orderRepository, never()).save(any(Order.class));
+  }
+
+  @Test
+  void shouldRejectStripePaymentWhenAmountIsNull() {
+    Order order = new Order();
+    order.setId(42L);
+    order.setStripeSessionId("cs_test_123");
+    order.setStatus(OrderStatus.PENDING);
+    order.setTotalAmount(new BigDecimal("439.96"));
+
+    when(orderRepository.findByStripeSessionId("cs_test_123")).thenReturn(Optional.of(order));
+
+    assertThrows(
+        OrderException.class,
+        () -> orderService.reconcileStripePayment("cs_test_123", null, "cad", "42", "42"));
+
+    assertEquals(OrderStatus.PENDING, order.getStatus());
+    verify(orderRepository, never()).save(any(Order.class));
+  }
+
+  @Test
+  void shouldRejectStripePaymentWhenCurrencyIsNull() {
+    Order order = new Order();
+    order.setId(42L);
+    order.setStripeSessionId("cs_test_123");
+    order.setStatus(OrderStatus.PENDING);
+    order.setTotalAmount(new BigDecimal("439.96"));
+
+    when(orderRepository.findByStripeSessionId("cs_test_123")).thenReturn(Optional.of(order));
+
+    assertThrows(
+        OrderException.class,
+        () -> orderService.reconcileStripePayment("cs_test_123", 43996L, null, "42", "42"));
+
+    assertEquals(OrderStatus.PENDING, order.getStatus());
+    verify(orderRepository, never()).save(any(Order.class));
+  }
+
+  @Test
+  void shouldRejectStripePaymentWhenMetadataOrderIdIsNull() {
+    Order order = new Order();
+    order.setId(42L);
+    order.setStripeSessionId("cs_test_123");
+    order.setStatus(OrderStatus.PENDING);
+    order.setTotalAmount(new BigDecimal("439.96"));
+
+    when(orderRepository.findByStripeSessionId("cs_test_123")).thenReturn(Optional.of(order));
+
+    assertThrows(
+        OrderException.class,
+        () -> orderService.reconcileStripePayment("cs_test_123", 43996L, "cad", null, "42"));
+
+    assertEquals(OrderStatus.PENDING, order.getStatus());
+    verify(orderRepository, never()).save(any(Order.class));
+  }
+
+  @Test
+  void shouldRejectStripePaymentWhenClientReferenceIdIsNull() {
+    Order order = new Order();
+    order.setId(42L);
+    order.setStripeSessionId("cs_test_123");
+    order.setStatus(OrderStatus.PENDING);
+    order.setTotalAmount(new BigDecimal("439.96"));
+
+    when(orderRepository.findByStripeSessionId("cs_test_123")).thenReturn(Optional.of(order));
+
+    assertThrows(
+        OrderException.class,
+        () -> orderService.reconcileStripePayment("cs_test_123", 43996L, "cad", "42", null));
+
+    assertEquals(OrderStatus.PENDING, order.getStatus());
+    verify(orderRepository, never()).save(any(Order.class));
+  }
+
+  @Test
   void shouldNotSaveOrderWhenStripePaymentIsAlreadyConfirmed() {
     Order order = new Order();
     order.setId(42L);
@@ -1129,5 +1358,54 @@ class OrderServiceTest {
     assertThrows(OrderException.class, () -> orderService.getMyOrder(99L, "client@test.com"));
 
     verify(orderRepository).findByIdAndUserEmail(99L, "client@test.com");
+  }
+
+  @Test
+  void shouldReturnStripeSessionIdSuccessfully() {
+
+    when(orderRepository.findStripeSessionIdByIdAndUserEmail(42L, "client@test.com"))
+        .thenReturn(Optional.of("cs_test_123"));
+
+    String sessionId = orderService.getMyStripeSessionId(42L, "client@test.com");
+
+    assertEquals("cs_test_123", sessionId);
+
+    verify(orderRepository).findStripeSessionIdByIdAndUserEmail(42L, "client@test.com");
+  }
+
+  @Test
+  void shouldThrowExceptionWhenStripeSessionIdDoesNotExist() {
+
+    when(orderRepository.findStripeSessionIdByIdAndUserEmail(42L, "client@test.com"))
+        .thenReturn(Optional.empty());
+
+    assertThrows(
+        OrderException.class, () -> orderService.getMyStripeSessionId(42L, "client@test.com"));
+
+    verify(orderRepository).findStripeSessionIdByIdAndUserEmail(42L, "client@test.com");
+  }
+
+  @Test
+  void shouldThrowExceptionWhenStripeSessionIdIsEmpty() {
+
+    when(orderRepository.findStripeSessionIdByIdAndUserEmail(42L, "client@test.com"))
+        .thenReturn(Optional.of(""));
+
+    assertThrows(
+        OrderException.class, () -> orderService.getMyStripeSessionId(42L, "client@test.com"));
+
+    verify(orderRepository).findStripeSessionIdByIdAndUserEmail(42L, "client@test.com");
+  }
+
+  @Test
+  void shouldThrowExceptionWhenStripeSessionIdContainsOnlyWhitespace() {
+
+    when(orderRepository.findStripeSessionIdByIdAndUserEmail(42L, "client@test.com"))
+        .thenReturn(Optional.of("   "));
+
+    assertThrows(
+        OrderException.class, () -> orderService.getMyStripeSessionId(42L, "client@test.com"));
+
+    verify(orderRepository).findStripeSessionIdByIdAndUserEmail(42L, "client@test.com");
   }
 }

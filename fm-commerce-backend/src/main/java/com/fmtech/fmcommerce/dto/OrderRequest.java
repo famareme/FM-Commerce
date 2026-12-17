@@ -1,76 +1,143 @@
 package com.fmtech.fmcommerce.dto;
 
-import java.util.List;
-
+import com.fmtech.fmcommerce.entity.DeliveryMethod;
 import jakarta.validation.Valid;
+import jakarta.validation.constraints.AssertTrue;
 import jakarta.validation.constraints.Email;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotEmpty;
-import jakarta.validation.constraints.Pattern;
-import jakarta.validation.constraints.Size;
+import jakarta.validation.constraints.NotNull;
+import java.util.List;
 
 public class OrderRequest {
 
-    @NotBlank(message = "Le prénom est obligatoire.")
-    private String firstName;
+  @NotBlank(message = "Le prénom est obligatoire.")
+  private String firstName;
 
-    @NotBlank(message = "Le nom est obligatoire.")
-    private String lastName;
+  @NotBlank(message = "Le nom est obligatoire.")
+  private String lastName;
 
-    @NotBlank(message = "L'adresse courriel est obligatoire.")
-    @Email(message = "L'adresse courriel est invalide.")
-    private String email;
+  @NotBlank(message = "L'adresse courriel est obligatoire.")
+  @Email(message = "L'adresse courriel est invalide.")
+  private String email;
 
-    @NotBlank(message = "Le téléphone est obligatoire.")
-    private String phone;
+  @NotBlank(message = "Le téléphone est obligatoire.")
+  private String phone;
 
-    @NotBlank(message = "L'adresse est obligatoire.")
-    private String address;
+  private String address;
 
-    @NotBlank(message = "La ville est obligatoire.")
-    private String city;
+  private String city;
 
-    @NotBlank(message = "La province est obligatoire.")
-    private String province;
+  private String province;
 
-    @NotBlank(message = "Le code postal est obligatoire.")
-    @Pattern(
-        regexp = "^[A-Za-z]\\d[A-Za-z][ -]?\\d[A-Za-z]\\d$",
-        message = "Le code postal canadien est invalide."
-    )
-    private String postalCode;
+  private String postalCode;
 
-    @NotEmpty(message = "La commande doit contenir au moins un produit.")
-    @Valid
-    private List<OrderItemRequest> items;
+  @NotNull(message = "Le mode de réception est obligatoire.")
+  private DeliveryMethod deliveryMethod;
 
-    public OrderRequest() {
+  @NotEmpty(message = "La commande doit contenir au moins un produit.")
+  @Valid
+  private List<OrderItemRequest> items;
+
+  public OrderRequest() {}
+
+  public String getFirstName() {
+    return firstName;
+  }
+
+  public void setFirstName(String firstName) {
+    this.firstName = firstName;
+  }
+
+  public String getLastName() {
+    return lastName;
+  }
+
+  public void setLastName(String lastName) {
+    this.lastName = lastName;
+  }
+
+  public String getEmail() {
+    return email;
+  }
+
+  public void setEmail(String email) {
+    this.email = email;
+  }
+
+  public String getPhone() {
+    return phone;
+  }
+
+  public void setPhone(String phone) {
+    this.phone = phone;
+  }
+
+  public String getAddress() {
+    return address;
+  }
+
+  public void setAddress(String address) {
+    this.address = address;
+  }
+
+  public String getCity() {
+    return city;
+  }
+
+  public void setCity(String city) {
+    this.city = city;
+  }
+
+  public String getProvince() {
+    return province;
+  }
+
+  public void setProvince(String province) {
+    this.province = province;
+  }
+
+  public String getPostalCode() {
+    return postalCode;
+  }
+
+  public void setPostalCode(String postalCode) {
+    this.postalCode = postalCode;
+  }
+
+  public DeliveryMethod getDeliveryMethod() {
+    return deliveryMethod;
+  }
+
+  public void setDeliveryMethod(DeliveryMethod deliveryMethod) {
+    this.deliveryMethod = deliveryMethod;
+  }
+
+  public List<OrderItemRequest> getItems() {
+    return items;
+  }
+
+  public void setItems(List<OrderItemRequest> items) {
+    this.items = items;
+  }
+
+  @AssertTrue(message = "Les informations de livraison sont obligatoires et doivent être valides.")
+  public boolean isShippingAddressValid() {
+    if (deliveryMethod == null) {
+      return true;
     }
 
-    public String getFirstName() { return firstName; }
-public void setFirstName(String firstName) { this.firstName = firstName; }
+    if (deliveryMethod == DeliveryMethod.PICKUP) {
+      return true;
+    }
 
-public String getLastName() { return lastName; }
-public void setLastName(String lastName) { this.lastName = lastName; }
-
-public String getEmail() { return email; }
-public void setEmail(String email) { this.email = email; }
-
-public String getPhone() { return phone; }
-public void setPhone(String phone) { this.phone = phone; }
-
-public String getAddress() { return address; }
-public void setAddress(String address) { this.address = address; }
-
-public String getCity() { return city; }
-public void setCity(String city) { this.city = city; }
-
-public String getProvince() { return province; }
-public void setProvince(String province) { this.province = province; }
-
-public String getPostalCode() { return postalCode; }
-public void setPostalCode(String postalCode) { this.postalCode = postalCode; }
-
-public List<OrderItemRequest> getItems() { return items; }
-public void setItems(List<OrderItemRequest> items) { this.items = items; }
+    return address != null
+        && !address.isBlank()
+        && city != null
+        && !city.isBlank()
+        && province != null
+        && !province.isBlank()
+        && postalCode != null
+        && postalCode.matches("^[A-Za-z]\\d[A-Za-z][ -]?\\d[A-Za-z]\\d$");
+  }
 }

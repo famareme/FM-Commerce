@@ -1,10 +1,4 @@
-
 package com.fmtech.fmcommerce.entity;
-
-import java.math.BigDecimal;
-import java.time.LocalDateTime;
-import java.util.ArrayList;
-import java.util.List;
 
 import jakarta.persistence.CascadeType;
 import jakarta.persistence.Column;
@@ -19,189 +13,199 @@ import jakarta.persistence.JoinColumn;
 import jakarta.persistence.ManyToOne;
 import jakarta.persistence.OneToMany;
 import jakarta.persistence.Table;
-
+import java.math.BigDecimal;
+import java.time.LocalDateTime;
+import java.util.ArrayList;
+import java.util.List;
 
 @Entity
 @Table(name = "orders")
 public class Order {
 
-    @Id
-    @GeneratedValue(strategy = GenerationType.IDENTITY)
-    private Long id;
+  @Id
+  @GeneratedValue(strategy = GenerationType.IDENTITY)
+  private Long id;
 
-    @ManyToOne(fetch = FetchType.LAZY, optional = false)
-    @JoinColumn(name = "user_id", nullable = false)
-    private User user;
+  @ManyToOne(fetch = FetchType.LAZY, optional = false)
+  @JoinColumn(name = "user_id", nullable = false)
+  private User user;
 
-    @Column(nullable = false, length = 100)
-    private String firstName;
+  @Column(nullable = false, length = 100)
+  private String firstName;
 
-    @Column(nullable = false, length = 100)
-    private String lastName;
+  @Column(nullable = false, length = 100)
+  private String lastName;
 
-    @Column(nullable = false, length = 255)
-    private String email;
+  @Column(nullable = false, length = 255)
+  private String email;
 
-    @Column(nullable = false, length = 30)
-    private String phone;
+  @Column(nullable = false, length = 30)
+  private String phone;
 
-    @Column(nullable = false)
-    private LocalDateTime orderDate;
+  @Column(nullable = false)
+  private LocalDateTime orderDate;
 
-    @Enumerated(EnumType.STRING)
-    @Column(nullable = false, length = 30)
-    private OrderStatus status = OrderStatus.PENDING;
+  @Enumerated(EnumType.STRING)
+  @Column(nullable = false, length = 30)
+  private OrderStatus status = OrderStatus.PENDING;
 
-    @Column(nullable = false, precision = 12, scale = 2)
-    private BigDecimal totalAmount;
+  @Enumerated(EnumType.STRING)
+  @Column(name = "delivery_method", nullable = false, length = 20)
+  private DeliveryMethod deliveryMethod;
 
-    @Column(name = "stripe_session_id", unique = true, length = 255)
-    private String stripeSessionId;
+  @Column(nullable = false, precision = 12, scale = 2)
+  private BigDecimal totalAmount;
 
-    @Column(nullable = false, length = 255)
-    private String shippingAddress;
+  @Column(name = "stripe_session_id", unique = true, length = 255)
+  private String stripeSessionId;
 
-    @Column(nullable = false, length = 100)
-    private String city;
+  @Column(length = 255)
+  private String shippingAddress;
 
-    @Column(nullable = false, length = 100)
-    private String province;
+  @Column(length = 100)
+  private String city;
 
-    @Column(nullable = false, length = 10)
-    private String postalCode;
+  @Column(length = 100)
+  private String province;
 
-    @OneToMany(
-        mappedBy = "order",
-        cascade = CascadeType.ALL,
-        orphanRemoval = true
-    )
-    private List<OrderItem> items = new ArrayList<>();
+  @Column(length = 10)
+  private String postalCode;
 
-    public Order() {
-    }
+  @OneToMany(mappedBy = "order", cascade = CascadeType.ALL, orphanRemoval = true)
+  private List<OrderItem> items = new ArrayList<>();
 
-    public Long getId() {
-        return id;
-    }
+  public Order() {}
 
-    public void setId(Long id) {
-        this.id = id;
-    }
+  public Long getId() {
+    return id;
+  }
 
-    public User getUser() {
-        return user;
-    }
+  public void setId(Long id) {
+    this.id = id;
+  }
 
-    public void setUser(User user) {
-        this.user = user;
-    }
+  public User getUser() {
+    return user;
+  }
 
-    public String getFirstName() {
-        return firstName;
-    }
+  public void setUser(User user) {
+    this.user = user;
+  }
 
-    public void setFirstName(String firstName) {
-        this.firstName = firstName;
-    }
+  public String getFirstName() {
+    return firstName;
+  }
 
-    public String getLastName() {
-        return lastName;
-    }
+  public void setFirstName(String firstName) {
+    this.firstName = firstName;
+  }
 
-    public void setLastName(String lastName) {
-        this.lastName = lastName;
-    }
+  public String getLastName() {
+    return lastName;
+  }
 
-    public String getEmail() {
-        return email;
-    }
+  public void setLastName(String lastName) {
+    this.lastName = lastName;
+  }
 
-    public void setEmail(String email) {
-        this.email = email;
-    }
+  public String getEmail() {
+    return email;
+  }
 
-    public String getPhone() {
-        return phone;
-    }
+  public void setEmail(String email) {
+    this.email = email;
+  }
 
-    public void setPhone(String phone) {
-        this.phone = phone;
-    }
+  public String getPhone() {
+    return phone;
+  }
 
-    public LocalDateTime getOrderDate() {
-        return orderDate;
-    }
+  public void setPhone(String phone) {
+    this.phone = phone;
+  }
 
-    public void setOrderDate(LocalDateTime orderDate) {
-        this.orderDate = orderDate;
-    }
+  public LocalDateTime getOrderDate() {
+    return orderDate;
+  }
 
-    public OrderStatus getStatus() {
-        return status;
-    }
+  public void setOrderDate(LocalDateTime orderDate) {
+    this.orderDate = orderDate;
+  }
 
-    public void setStatus(OrderStatus status) {
-        this.status = status;
-    }
+  public OrderStatus getStatus() {
+    return status;
+  }
 
-    public BigDecimal getTotalAmount() {
-        return totalAmount;
-    }
+  public void setStatus(OrderStatus status) {
+    this.status = status;
+  }
 
-    public void setTotalAmount(BigDecimal totalAmount) {
-        this.totalAmount = totalAmount;
-    }
+  public BigDecimal getTotalAmount() {
+    return totalAmount;
+  }
 
-    public String getShippingAddress() {
-        return shippingAddress;
-    }
+  public void setTotalAmount(BigDecimal totalAmount) {
+    this.totalAmount = totalAmount;
+  }
 
-    public void setShippingAddress(String shippingAddress) {
-        this.shippingAddress = shippingAddress;
-    }
+  public String getShippingAddress() {
+    return shippingAddress;
+  }
 
-    public String getCity() {
-        return city;
-    }
+  public void setShippingAddress(String shippingAddress) {
+    this.shippingAddress = shippingAddress;
+  }
 
-    public void setCity(String city) {
-        this.city = city;
-    }
+  public String getCity() {
+    return city;
+  }
 
-    public String getProvince() {
-        return province;
-    }
+  public void setCity(String city) {
+    this.city = city;
+  }
 
-    public void setProvince(String province) {
-        this.province = province;
-    }
+  public String getProvince() {
+    return province;
+  }
 
-    public String getPostalCode() {
-        return postalCode;
-    }
+  public void setProvince(String province) {
+    this.province = province;
+  }
 
-    public void setPostalCode(String postalCode) {
-        this.postalCode = postalCode;
-    }
+  public String getPostalCode() {
+    return postalCode;
+  }
 
-		public List<OrderItem> getItems() {
-			return items;
-		}
+  public void setPostalCode(String postalCode) {
+    this.postalCode = postalCode;
+  }
 
-		public void setItems(List<OrderItem> items) {
-			this.items = items;
-		}
+  public List<OrderItem> getItems() {
+    return items;
+  }
 
-		public void addItem(OrderItem item) {
-			items.add(item);
-			item.setOrder(this);
-		}
+  public void setItems(List<OrderItem> items) {
+    this.items = items;
+  }
 
-		public String getStripeSessionId() {
-			return stripeSessionId;
-		}
+  public void addItem(OrderItem item) {
+    items.add(item);
+    item.setOrder(this);
+  }
 
-		public void setStripeSessionId(String stripeSessionId) {
-			this.stripeSessionId = stripeSessionId;
-		}
-	}
+  public String getStripeSessionId() {
+    return stripeSessionId;
+  }
+
+  public void setStripeSessionId(String stripeSessionId) {
+    this.stripeSessionId = stripeSessionId;
+  }
+
+  public DeliveryMethod getDeliveryMethod() {
+    return deliveryMethod;
+  }
+
+  public void setDeliveryMethod(DeliveryMethod deliveryMethod) {
+    this.deliveryMethod = deliveryMethod;
+  }
+}
